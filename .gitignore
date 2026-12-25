@@ -6,3 +6,4 @@ local.properties
 *.iml
 captures/
 .externalNativeBuild/
+app/src/main/assets/shaders/
