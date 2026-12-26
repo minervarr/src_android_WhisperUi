@@ -3,15 +3,31 @@ project(whisper_destilado_android)
 
 # ---- Shared first-party libraries (T30): ONE checkout of each, next to the apps, never a per-app copy.
 # Override any of them with -DVK_CANVAS_DIR=... -DFONT_ENGINE_DIR=... -DVKC_DIR=...
-get_filename_component(MINERVARR_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src_VkCanvasLbLaw"    CACHE PATH "src_VkCanvasLbLaw checkout (shared)")
-set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src_VulkanFontEngine" CACHE PATH "src_VulkanFontEngine checkout (shared)")
+get_filename_component(MINERVARR_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+# Default: the canvas bundled by the essential repo (src_WhisperUi/first_party/src_VkCanvasLbLaw, which nests
+# src_VulkanFontEngine); without it, the siblings.
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/src_WhisperUi/first_party/src_VkCanvasLbLaw/CMakeLists.txt")
+    set(_wui_vkc "${CMAKE_CURRENT_LIST_DIR}/src_WhisperUi/first_party/src_VkCanvasLbLaw")
+else()
+    set(_wui_vkc "${MINERVARR_ROOT}/src_VkCanvasLbLaw")
+endif()
+if(EXISTS "${_wui_vkc}/src_VulkanFontEngine/CMakeLists.txt")
+    set(_wui_font "${_wui_vkc}/src_VulkanFontEngine")
+else()
+    set(_wui_font "${MINERVARR_ROOT}/src_VulkanFontEngine")
+endif()
+set(VK_CANVAS_DIR   "${_wui_vkc}"  CACHE PATH "src_VkCanvasLbLaw checkout (bundled by src_WhisperUi)")
+set(FONT_ENGINE_DIR "${_wui_font}" CACHE PATH "src_VulkanFontEngine checkout (bundled by the canvas)")
 set(VKC_DIR         "${MINERVARR_ROOT}/src_VkCompute"        CACHE PATH "src_VkCompute checkout (shared, optional)")
+# The host tool that bakes the minimum readable text size lives in the developer repo of the font engine
+# (test_VulkanFontEngine/tools/min_text_size); it finds src_VulkanFontEngine itself via VFE_SRC_DIR below.
+set(FONT_ENGINE_TEST_DIR "${FONT_ENGINE_DIR}/../test_VulkanFontEngine" CACHE PATH
+    "test_VulkanFontEngine checkout (min_text_size tool; needs its freetype submodule initialised)")
 
 # Reached via app/build.gradle's externalNativeBuild.cmake.path. REPO_ROOT is
-# one level up from this file (android/ is a sibling of core/, gui/,
-# framework/ at the repo root).
-set(REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
+# the essential repository src_WhisperUi, a submodule of this platform repository
+# (core/, gui/, third_party/, assets/ live there).
+set(REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/src_WhisperUi)
 
 set(NATIVE_APP_GLUE ${ANDROID_NDK}/sources/android/native_app_glue)
 
@@ -41,7 +57,7 @@ add_subdirectory(${REPO_ROOT}/third_party/soxr ${CMAKE_BINARY_DIR}/soxr)
 # so PUBLIC linking the target alone is enough.
 # The font engine is its own submodule (framework/vulkan_font_engine), no longer
 # nested inside vk_canvas.
-add_subdirectory(${VK_CANVAS_DIR}/core ${CMAKE_BINARY_DIR}/vk_canvas_core)
+add_subdirectory(${VK_CANVAS_DIR} ${CMAKE_BINARY_DIR}/vk_canvas_build)
 
 # ui_min_text_size.gen.h: app_shell's ui_metrics.hh includes this header, and
 # `app_shell_generate_min_text_size()` cannot produce it under the NDK
@@ -92,11 +108,12 @@ else()
 
     include(ExternalProject)
     ExternalProject_Add(min_text_size_android_host
-        SOURCE_DIR ${FONT_ENGINE_DIR}/tools/min_text_size
+        SOURCE_DIR ${FONT_ENGINE_TEST_DIR}/tools/min_text_size
         BINARY_DIR ${CMAKE_BINARY_DIR}/min-text-size-host
         CMAKE_ARGS
             -G${CMAKE_GENERATOR}
             -DCMAKE_BUILD_TYPE=Release
+            -DVFE_SRC_DIR=${FONT_ENGINE_DIR}
             -DCMAKE_C_COMPILER=${HOST_C_COMPILER}
             -DCMAKE_CXX_COMPILER=${HOST_CXX_COMPILER}
         INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
@@ -140,6 +157,8 @@ vce_compile_slang(compile_text_shaders
     ${FONT_ENGINE_DIR}/shaders_src
     text_vert
     text_frag
+    glyph_area
+    glyph_resolve
 )
 # Compute entry points need the explicit stage; see the desktop CMakeLists.
 vce_compile_slang_stage(compile_shared_compute_shaders
@@ -165,6 +184,8 @@ vce_compile_slang(compile_vk_canvas_shaders
 set(APP_SHELL_APP_NAME "whisper_destilado" CACHE STRING "" FORCE)
 set(APP_SHELL_NATIVE_APP_GLUE_DIR ${NATIVE_APP_GLUE} CACHE PATH "" FORCE)
 add_subdirectory(${VK_CANVAS_DIR}/app_shell ${CMAKE_BINARY_DIR}/app_shell)
+# The Android Host and the JNI plumbing are glue: working copy in native/app_shell (from test_VkCanvasLbLaw/glue/android).
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/native/app_shell ${CMAKE_BINARY_DIR}/app_shell_android)
 
 # app_shell no longer includes the generated header; ui_metrics takes the floor
 # as an argument. The app does not use the constant, so no dependency is needed.
@@ -211,14 +232,14 @@ target_link_libraries(whisper_gui_lib PUBLIC whisper_core
 add_library(whisper_destilado SHARED
     src/main.cc
     ${REPO_ROOT}/gui/app.cpp
-    ${VK_CANVAS_DIR}/platform/android/android_platform.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/native/glue/android_platform.cc
     ${NATIVE_APP_GLUE}/android_native_app_glue.c
 )
 add_dependencies(whisper_destilado compile_shared_shaders compile_text_shaders compile_shared_compute_shaders compile_vk_canvas_shaders)
 
 target_include_directories(whisper_destilado PRIVATE
     ${NATIVE_APP_GLUE}
-    ${VK_CANVAS_DIR}/platform/android
+    ${CMAKE_CURRENT_SOURCE_DIR}/native/glue
     ${UI_MIN_TEXT_SIZE_DIR}
 )
 

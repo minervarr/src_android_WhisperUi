@@ -1,0 +1,3 @@
+[submodule "src_WhisperUi"]
+	path = src_WhisperUi
+	url = https://github.com/minervarr/src_WhisperUi.git
