@@ -21,7 +21,14 @@ set(FONT_ENGINE_DIR "${_wui_font}" CACHE PATH "src_VulkanFontEngine checkout (bu
 set(VKC_DIR         "${MINERVARR_ROOT}/src_VkCompute"        CACHE PATH "src_VkCompute checkout (shared, optional)")
 # The host tool that bakes the minimum readable text size lives in the developer repo of the font engine
 # (test_VulkanFontEngine/tools/min_text_size); it finds src_VulkanFontEngine itself via VFE_SRC_DIR below.
-set(FONT_ENGINE_TEST_DIR "${FONT_ENGINE_DIR}/../test_VulkanFontEngine" CACHE PATH
+# Default: the sibling developer repo of the workspace (the engine is bundled inside the canvas, so
+# "next to the engine" is not where test_VulkanFontEngine lives); override with -DFONT_ENGINE_TEST_DIR=...
+if(EXISTS "${FONT_ENGINE_DIR}/../test_VulkanFontEngine/tools/min_text_size")
+    set(_wui_font_test "${FONT_ENGINE_DIR}/../test_VulkanFontEngine")
+else()
+    set(_wui_font_test "${MINERVARR_ROOT}/test_VulkanFontEngine")
+endif()
+set(FONT_ENGINE_TEST_DIR "${_wui_font_test}" CACHE PATH
     "test_VulkanFontEngine checkout (min_text_size tool; needs its freetype submodule initialised)")
 
 # Reached via app/build.gradle's externalNativeBuild.cmake.path. REPO_ROOT is
@@ -191,7 +198,8 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/native/app_shell ${CMAKE_BINARY_DIR
 # as an argument. The app does not use the constant, so no dependency is needed.
 
 # whisper_core: the portable app core. This is the root CMakeLists.txt's
-# definition, but with the Android capture backend (NDK AAudio) instead of
+# definition (minus core/output_paths.cpp: only the developer CLI in test_WhisperUi uses it, neither gui/ nor
+# core/ reference it, so the app does not need it), but with the Android capture backend (NDK AAudio) instead of
 # WASAPI/ALSA/JACK/USB — the root file's add_subdirectory chain isn't
 # Android-portable (it also builds desktop-only executables), so the few
 # portable pieces are re-declared here.
