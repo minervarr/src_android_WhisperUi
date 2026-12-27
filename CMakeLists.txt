@@ -214,7 +214,8 @@ add_library(whisper_core STATIC
     ${REPO_ROOT}/core/audio/capture_convert.cpp
     ${REPO_ROOT}/core/audio/file_reader.cpp
     ${REPO_ROOT}/core/audio/capture.cpp
-    ${REPO_ROOT}/core/audio/capture_aaudio.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/native/audio/capture_aaudio.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/native/audio/capture_android.cpp
 )
 target_include_directories(whisper_core PUBLIC
     ${REPO_ROOT}
