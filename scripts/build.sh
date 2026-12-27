@@ -5,7 +5,7 @@
 #                                  [extra gradle args...]
 #
 # Run from this repository (the platform repo of src_WhisperUi). Also needs the sibling engines
-# src_VkCanvasLbLaw, src_VulkanFontEngine and test_VulkanFontEngine (see CMakeLists.txt).
+# src_VulkanCanvas, src_VulkanFontEngine and test_VulkanFontEngine (see CMakeLists.txt).
 # Needs: a JDK, the Android SDK (platform 36 is what app/build.gradle asks
 # for), and NDK 29.0.14206865 (the version build.gradle pins). The native build
 # is self-contained: CMakeLists.txt generates ui_min_text_size.gen.h
