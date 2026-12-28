@@ -19,18 +19,6 @@ endif()
 set(VK_CANVAS_DIR   "${_wui_vkc}"  CACHE PATH "src_VulkanCanvas checkout (bundled by src_WhisperUi)")
 set(FONT_ENGINE_DIR "${_wui_font}" CACHE PATH "src_VulkanFontEngine checkout (bundled by the canvas)")
 set(VKC_DIR         "${MINERVARR_ROOT}/src_VulkanCompute"        CACHE PATH "src_VulkanCompute checkout (shared, optional)")
-# The host tool that bakes the minimum readable text size lives in the developer repo of the font engine
-# (test_VulkanFontEngine/tools/min_text_size); it finds src_VulkanFontEngine itself via VFE_SRC_DIR below.
-# Default: the sibling developer repo of the workspace (the engine is bundled inside the canvas, so
-# "next to the engine" is not where test_VulkanFontEngine lives); override with -DFONT_ENGINE_TEST_DIR=...
-if(EXISTS "${FONT_ENGINE_DIR}/../test_VulkanFontEngine/tools/min_text_size")
-    set(_wui_font_test "${FONT_ENGINE_DIR}/../test_VulkanFontEngine")
-else()
-    set(_wui_font_test "${MINERVARR_ROOT}/test_VulkanFontEngine")
-endif()
-set(FONT_ENGINE_TEST_DIR "${_wui_font_test}" CACHE PATH
-    "test_VulkanFontEngine checkout (min_text_size tool; needs its freetype submodule initialised)")
-
 # Reached via app/build.gradle's externalNativeBuild.cmake.path. REPO_ROOT is
 # the essential repository src_WhisperUi, a submodule of this platform repository
 # (core/, gui/, third_party/, assets/ live there).
@@ -115,12 +103,11 @@ else()
 
     include(ExternalProject)
     ExternalProject_Add(min_text_size_android_host
-        SOURCE_DIR ${FONT_ENGINE_TEST_DIR}/tools/min_text_size
+        SOURCE_DIR ${FONT_ENGINE_DIR}/tools/min_text_size
         BINARY_DIR ${CMAKE_BINARY_DIR}/min-text-size-host
         CMAKE_ARGS
             -G${CMAKE_GENERATOR}
             -DCMAKE_BUILD_TYPE=Release
-            -DVFE_SRC_DIR=${FONT_ENGINE_DIR}
             -DCMAKE_C_COMPILER=${HOST_C_COMPILER}
             -DCMAKE_CXX_COMPILER=${HOST_CXX_COMPILER}
         INSTALL_COMMAND ${CMAKE_COMMAND} -E copy
